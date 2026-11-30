@@ -1,79 +1,37 @@
-interface SparqlResponse {
-  head: unknown;
-  results: {
-    distinct: boolean;
-    ordered: boolean;
-    bindings: SparqlBinding[];
-  };
-}
+import { query as client, type SparqlResponse } from './rete';
 
-interface SparqlBinding {
-  [key: string]: {
-    type: 'uri' | 'literal';
-    value: string;
-  };
-}
-
-async function client(
-  query: string,
-  endpointUrl = 'http://localhost:8081/sparql',
-): Promise<SparqlResponse> {
-   const response = await fetch(endpointUrl, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            Accept: 'application/sparql-results+json',
-        },
-        body: new URLSearchParams({ query }),
-    });
-
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`);
-  }
-
-  const data: SparqlResponse = await response.json();
-
-  return data;
-}
+const LILA = 'http://lila-erc.eu/ontologies/lila/';
+const HAS_GENDER = `${LILA}hasGender`;
+const HAS_POS = `${LILA}hasPOS`;
 
 function uriToLabel(uri: string, mapping: Record<string, string>): string {
   return mapping[uri] || uri.split('/').pop() || uri;
 }
 
-function uriToGenderLabel(uri: string): string {
-  return uriToLabel(uri, GENDER_URI_TO_LABEL);
-}
-
-function uriToPosLabel(uri: string): string {
-  return uriToLabel(uri, POS_URI_TO_LABEL);
-}
-
 const GENDER_URI_TO_LABEL: Record<string, string> = {
-  'http://lila-erc.eu/ontologies/lila/feminine': 'Feminine',
-  'http://lila-erc.eu/ontologies/lila/masculine': 'Masculine',
-  'http://lila-erc.eu/ontologies/lila/neuter': 'Neuter',
+  [`${LILA}feminine`]: 'Feminine',
+  [`${LILA}masculine`]: 'Masculine',
+  [`${LILA}neuter`]: 'Neuter',
 };
 
 const POS_URI_TO_LABEL: Record<string, string> = {
-  'http://lila-erc.eu/ontologies/lila/adjective': 'Adjective',
-  'http://lila-erc.eu/ontologies/lila/adposition': 'Adposition',
-  'http://lila-erc.eu/ontologies/lila/adverb': 'Adverb',
-  'http://lila-erc.eu/ontologies/lila/auxiliary': 'Auxiliary',
-  'http://lila-erc.eu/ontologies/lila/coordinating_conjunction':
-    'Coordinating Conjunction',
-  'http://lila-erc.eu/ontologies/lila/determiner': 'Determiner',
-  'http://lila-erc.eu/ontologies/lila/interjection': 'Interjection',
-  'http://lila-erc.eu/ontologies/lila/noun': 'Noun',
-  'http://lila-erc.eu/ontologies/lila/numeral': 'Numeral',
-  'http://lila-erc.eu/ontologies/lila/other': 'Other',
-  'http://lila-erc.eu/ontologies/lila/particle': 'Particle',
-  'http://lila-erc.eu/ontologies/lila/pronoun': 'Pronoun',
-  'http://lila-erc.eu/ontologies/lila/proper_noun': 'Proper Noun',
-  'http://lila-erc.eu/ontologies/lila/punctuation': 'Punctuation',
-  'http://lila-erc.eu/ontologies/lila/subordinating_conjunction':
-    'Subordinating Conjunction',
-  'http://lila-erc.eu/ontologies/lila/symbol': 'Symbol',
-  'http://lila-erc.eu/ontologies/lila/verb': 'Verb',
+  [`${LILA}adjective`]: 'Adjective',
+  [`${LILA}adposition`]: 'Adposition',
+  [`${LILA}adverb`]: 'Adverb',
+  [`${LILA}auxiliary`]: 'Auxiliary',
+  [`${LILA}coordinating_conjunction`]: 'Coordinating Conjunction',
+  [`${LILA}determiner`]: 'Determiner',
+  [`${LILA}interjection`]: 'Interjection',
+  [`${LILA}noun`]: 'Noun',
+  [`${LILA}numeral`]: 'Numeral',
+  [`${LILA}other`]: 'Other',
+  [`${LILA}particle`]: 'Particle',
+  [`${LILA}pronoun`]: 'Pronoun',
+  [`${LILA}proper_noun`]: 'Proper Noun',
+  [`${LILA}punctuation`]: 'Punctuation',
+  [`${LILA}subordinating_conjunction`]: 'Subordinating Conjunction',
+  [`${LILA}symbol`]: 'Symbol',
+  [`${LILA}verb`]: 'Verb',
 };
 
 export interface FilterOption {
@@ -83,7 +41,7 @@ export interface FilterOption {
 
 async function getFilterOptions(
   predicate: string,
-  endpointUrl?: string,
+  labels: Record<string, string>,
 ): Promise<FilterOption[]> {
   const query = `
     SELECT DISTINCT ?object ?label WHERE {
@@ -93,59 +51,27 @@ async function getFilterOptions(
   `;
 
   try {
-    const data = await client(query, endpointUrl);
-    return data.results.bindings.map((binding) => {
-      const uri = binding.object.value;
-      let label: string;
-
-      // Choose the appropriate label mapping based on the predicate
-      if (predicate === 'http://lila-erc.eu/ontologies/lila/hasGender') {
-        label = uriToGenderLabel(uri);
-      } else if (predicate === 'http://lila-erc.eu/ontologies/lila/hasPOS') {
-        label = uriToPosLabel(uri);
-      } else {
-        // Fallback to the original URI or last part of URI
-        label = uri.split('/').pop() || uri;
-      }
-
-      return {
-        value: uri,
-        label: label,
-      };
-    });
+    const data = await client(query);
+    return data.results.bindings.map((binding) => ({
+      value: binding.object.value,
+      label: uriToLabel(binding.object.value, labels),
+    }));
   } catch (error) {
     console.error('Failed to fetch filter options:', error);
     return [];
   }
 }
 
-export async function getInflectionOptions(
-  endpointUrl?: string,
-): Promise<FilterOption[]> {
-  return getFilterOptions(
-    'http://lila-erc.eu/ontologies/lila/hasInflectionType',
-    endpointUrl,
-  );
+export function getPosOptions(): Promise<FilterOption[]> {
+  return getFilterOptions(HAS_POS, POS_URI_TO_LABEL);
 }
 
-export async function getPosOptions(
-  endpointUrl?: string,
-): Promise<FilterOption[]> {
-  return getFilterOptions('http://lila-erc.eu/ontologies/lila/hasPOS', endpointUrl);
-}
-
-export async function getGenderOptions(
-  endpointUrl?: string,
-): Promise<FilterOption[]> {
-  return getFilterOptions(
-    'http://lila-erc.eu/ontologies/lila/hasGender',
-    endpointUrl,
-  );
+export function getGenderOptions(): Promise<FilterOption[]> {
+  return getFilterOptions(HAS_GENDER, GENDER_URI_TO_LABEL);
 }
 
 export interface SearchFilters {
   lemma?: string;
-  inflectionType?: string;
   pos?: string;
   gender?: string;
 }
@@ -157,6 +83,10 @@ export interface SearchResult {
   lexicons: string;
 }
 
+export function hasFilters(filters: SearchFilters): boolean {
+  return Object.values(filters).some((value) => value && value.trim() !== '');
+}
+
 export function generateSparqlQuery(
   filters: SearchFilters,
   baseUrl: string,
@@ -164,23 +94,12 @@ export function generateSparqlQuery(
   const lemmaBankIri = `${baseUrl.replace(/\/$/, '')}/data/id/lemma/LemmaBank`;
   const conditions: string[] = [];
 
-  // Add filter conditions based on provided values
   if (filters.gender) {
-    conditions.push(
-      `?subject <http://lila-erc.eu/ontologies/lila/hasGender> <${filters.gender}> .`,
-    );
-  }
-
-  if (filters.inflectionType) {
-    conditions.push(
-      `?subject <http://lila-erc.eu/ontologies/lila/hasInflectionType> <${filters.inflectionType}> .`,
-    );
+    conditions.push(`?subject <${HAS_GENDER}> <${filters.gender}> .`);
   }
 
   if (filters.pos) {
-    conditions.push(
-      `?subject <http://lila-erc.eu/ontologies/lila/hasPOS> <${filters.pos}> .`,
-    );
+    conditions.push(`?subject <${HAS_POS}> <${filters.pos}> .`);
   }
 
   if (filters.lemma) {
@@ -190,14 +109,12 @@ export function generateSparqlQuery(
     conditions.push(`FILTER regex(?wrp, "${filters.lemma}","i") .`);
   }
 
-  const conditionsString = conditions.join(' ');
-
   return `
 SELECT ?subject ?wrs ?pos ?lexicons where {
   {SELECT ?subject ?poslink ?pos (group_concat(distinct ?wr ; separator=" ") as ?wrs) (group_concat(distinct ?lexicon ; separator=" ") as ?lexicons) WHERE {
       ?subject <http://purl.org/dc/terms/isPartOf> <${lemmaBankIri}> .
-      ${conditionsString}
-      ?subject <http://lila-erc.eu/ontologies/lila/hasPOS> ?poslink .
+      ${conditions.join(' ')}
+      ?subject <${HAS_POS}> ?poslink .
       BIND(?poslink AS ?pos) .
       ?subject <http://www.w3.org/ns/lemon/ontolex#writtenRep> ?wr .
       optional {
@@ -210,19 +127,35 @@ SELECT ?subject ?wrs ?pos ?lexicons where {
   `.trim();
 }
 
+// SPARQL sorts strings by code point, which puts every lemma with a breathing or an accent on its first letter
+// after all the others (ἀ after ω). The endpoint sorted them as Postgres does, by the rules of the language;
+// the results are sorted the same way here.
+const collator = new Intl.Collator('el');
+
+function collate(response: SparqlResponse): SparqlResponse {
+  const bindings = response.results.bindings.map((binding) => ({
+    ...binding,
+    wrs: { ...binding.wrs, value: binding.wrs.value.split(' ').sort(collator.compare).join(' ') },
+  }));
+  bindings.sort((a, b) => collator.compare(a.wrs.value, b.wrs.value));
+  return { ...response, results: { bindings } };
+}
+
+/** The search results, as the query returns them, sorted the way the endpoint sorted them. */
+export async function searchBindings(filters: SearchFilters, baseUrl: string): Promise<SparqlResponse> {
+  return collate(await client(generateSparqlQuery(filters, baseUrl)));
+}
+
 export async function searchWithFilters(
   filters: SearchFilters,
   baseUrl: string,
-  endpointUrl?: string,
 ): Promise<SearchResult[]> {
-  const query = generateSparqlQuery(filters, baseUrl);
-
   try {
-    const data = await client(query, endpointUrl);
+    const data = await searchBindings(filters, baseUrl);
     return data.results.bindings.map((binding) => ({
       subject: binding.subject.value,
       wrs: binding.wrs.value,
-      pos: uriToPosLabel(binding.pos.value),
+      pos: uriToLabel(binding.pos.value, POS_URI_TO_LABEL),
       lexicons: binding.lexicons.value,
     }));
   } catch (error) {

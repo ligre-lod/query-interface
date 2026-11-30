@@ -9,6 +9,7 @@ import {
 import { ArrowDropDown } from '@mui/icons-material';
 import React, { useEffect, useState, useCallback } from 'react';
 import { getRuntimeConfig } from '../utils/config';
+import { reteFileUrl } from '../utils/rete';
 
 interface GitHubRepo {
   name: string;
@@ -108,20 +109,25 @@ const ButtonMenu: React.FC<ButtonMenuProps> = ({
 };
 
 const NavigationLinks: React.FC = () => {
-  const [ligreTools, setLiitaTools] = useState<GitHubRepo[]>([]);
+  const [ligreTools, setLigreTools] = useState<GitHubRepo[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sparqlEndpointUrl, setSparqlEndpointUrl] = useState<string | null>(
-    null,
-  );
+  const [sparqlItems, setSparqlItems] = useState<MenuItemData[]>([]);
 
   useEffect(() => {
-    getRuntimeConfig().then((config) =>
-      setSparqlEndpointUrl(config.sparqlPortalUrl),
+    Promise.all([getRuntimeConfig(), reteFileUrl()]).then(([config, fileUrl]) =>
+      setSparqlItems([
+        {
+          label: 'SPARQL (Rete playground)',
+          href: `${config.playgroundUrl}#url=${fileUrl}&mode=sparql`,
+          key: 'sparql-playground',
+        },
+        { label: 'Download the knowledge base (.rete)', href: fileUrl, key: 'rete-file' },
+      ]),
     );
   }, []);
 
   useEffect(() => {
-    const fetchLiitaTools = async () => {
+    const fetchLigreTools = async () => {
       try {
         const response = await fetch('https://api.github.com/users/LiGre-LOD/repos');
         if (!response.ok) {
@@ -131,9 +137,8 @@ const NavigationLinks: React.FC = () => {
         const filteredRepos = repos.filter((repo) =>
           repo.topics.includes('ligre-toolkit')
         );
-        // Sort by name alphabetically
         filteredRepos.sort((a, b) => a.name.localeCompare(b.name));
-        setLiitaTools(filteredRepos);
+        setLigreTools(filteredRepos);
       } catch (error) {
         console.error('Error fetching LiGre tools:', error);
       } finally {
@@ -141,20 +146,14 @@ const NavigationLinks: React.FC = () => {
       }
     };
 
-    fetchLiitaTools();
+    fetchLigreTools();
   }, []);
 
-  const getRepoUrl = (repo: GitHubRepo): string => {
-    return repo.homepage || repo.html_url;
-  };
-
   const toolkitItems: MenuItemData[] = [
-    ...(sparqlEndpointUrl
-      ? [{ label: 'SPARQL Endpoint', href: sparqlEndpointUrl, key: 'sparql-endpoint' }]
-      : []),
+    ...sparqlItems,
     ...ligreTools.map((repo) => ({
       label: repo.description || repo.name,
-      href: getRepoUrl(repo),
+      href: repo.homepage || repo.html_url,
       key: repo.name,
     })),
   ];

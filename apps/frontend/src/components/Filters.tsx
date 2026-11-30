@@ -1,7 +1,7 @@
 import { ContentCopy } from '@mui/icons-material';
 import { Box, Button, Divider, Typography } from '@mui/material';
 import type React from 'react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getRuntimeConfig } from '../utils/config';
 import type { SearchFilters } from '../utils/sparql';
 import {
@@ -18,49 +18,34 @@ interface FiltersProps {
 
 const Filters: React.FC<FiltersProps> = ({ onFiltersChange }) => {
   const [lemma, setLemma] = useState<string>('');
-  const [inflectionType] = useState<string>('');
   const [pos, setPos] = useState<string>('');
   const [gender, setGender] = useState<string>('');
 
-  // Notify parent component when filters change
-  useEffect(() => {
-    const filters: SearchFilters = {
+  const filters: SearchFilters = useMemo(
+    () => ({
       lemma: lemma || undefined,
-      inflectionType: inflectionType || undefined,
       pos: pos || undefined,
       gender: gender || undefined,
-    };
-    onFiltersChange(filters);
-  }, [lemma, inflectionType, pos, gender, onFiltersChange]);
+    }),
+    [lemma, pos, gender],
+  );
 
-  const getSparqlQuery = async () => {
-    const filters: SearchFilters = {
-      lemma: lemma || undefined,
-      inflectionType: inflectionType || undefined,
-      pos: pos || undefined,
-      gender: gender || undefined,
-    };
-    const { iriBaseUrl } = await getRuntimeConfig();
-    return generateSparqlQuery(filters, iriBaseUrl);
-  };
+  useEffect(() => {
+    onFiltersChange(filters);
+  }, [filters, onFiltersChange]);
 
   const handleCopySparql = async () => {
     try {
-      await navigator.clipboard.writeText(await getSparqlQuery());
+      const { iriBaseUrl } = await getRuntimeConfig();
+      await navigator.clipboard.writeText(generateSparqlQuery(filters, iriBaseUrl));
     } catch (error) {
       console.error('Failed to copy SPARQL query:', error);
     }
   };
 
-  const fetchPosOptions = useCallback(async () => {
-    const { sparqlEndpointUrl } = await getRuntimeConfig();
-    return getPosOptions(sparqlEndpointUrl);
-  }, []);
+  const fetchPosOptions = useCallback(() => getPosOptions(), []);
 
-  const fetchGenderOptions = useCallback(async () => {
-    const { sparqlEndpointUrl } = await getRuntimeConfig();
-    return getGenderOptions(sparqlEndpointUrl);
-  }, []);
+  const fetchGenderOptions = useCallback(() => getGenderOptions(), []);
 
   return (
     <Box sx={{ p: 3 }}>
@@ -80,7 +65,7 @@ const Filters: React.FC<FiltersProps> = ({ onFiltersChange }) => {
           size="small"
           startIcon={<ContentCopy />}
           onClick={handleCopySparql}
-          disabled={!lemma && !inflectionType && !pos && !gender}
+          disabled={!lemma && !pos && !gender}
           sx={{ fontSize: '0.75rem', py: 0.5 }}
         >
           copy sparql query
