@@ -17,6 +17,7 @@ import {
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getRuntimeConfig } from '../utils/config';
+import { lodviewPageUrl } from '../utils/lodview';
 import type { SearchFilters, SearchResult } from '../utils/sparql';
 import { generateSparqlQuery, searchWithFilters } from '../utils/sparql';
 
@@ -77,13 +78,9 @@ const Results: React.FC<ResultsProps> = ({ filters }) => {
   }, [filters, performSearch]);
 
   const openLemmaPage = async (subject: string) => {
-    const { lodviewUrl, iriBaseUrl } = await getRuntimeConfig();
-    const iriBase = iriBaseUrl.replace(/\/$/, '');
-    // Map the IRI onto the configured LodView host; anything outside our
+    // The IRI's page on the configured LodView host; anything outside our
     // namespace is opened as-is.
-    const pageUrl = subject.startsWith(`${iriBase}/`)
-      ? `${lodviewUrl.replace(/\/$/, '')}${subject.slice(iriBase.length)}`
-      : subject;
+    const pageUrl = (await lodviewPageUrl(subject)) ?? subject;
     window.open(pageUrl, '_blank', 'noopener,noreferrer');
   };
 
