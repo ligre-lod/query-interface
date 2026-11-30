@@ -19,6 +19,13 @@ pnpm install
 
 ## Get started
 
+Put the LiGre Knowledge Base (`ligre.rete`) in `public/data/`: the file built in a
+ligre_lemmabank checkout next to this repository, or else the latest release (see the README at the root):
+
+```bash
+pnpm run data
+```
+
 Start the dev server, and the app will be available at [http://localhost:3000](http://localhost:3000).
 
 ```bash

@@ -4,7 +4,6 @@ services:
   frontend:
     image: ghcr.io/ligre-lod/query-interface/frontend:latest
     pull_policy: always
-    # build: apps/frontend
     ports:
       - "8080:8000"
     configs:
@@ -12,6 +11,9 @@ services:
         target: /config.toml
       - source: runtime-config.json
         target: /public/query-interface/config.json
+    volumes:
+      # the LiGre Knowledge Base, built with scripts/build_rete.py in ligre_lemmabank
+      - ${LIGRE_RETE:-../ligre_lemmabank/rete/ligre.rete}:/public/query-interface/data/ligre.rete:ro
     environment:
       - SERVER_CONFIG_FILE=/config.toml
     restart: unless-stopped
@@ -26,8 +28,6 @@ configs:
   runtime-config.json:
     content: |
       {
-        "iriBaseUrl": "${IRI_BASE_URL:-http://localhost:8082}",
-        "lodviewUrl": "${LODVIEW_URL:-http://localhost:8082}",
-        "sparqlEndpointUrl": "${SPARQL_ENDPOINT_URL:-http://localhost:8081/sparql}",
-        "sparqlPortalUrl": "${SPARQL_PORTAL_URL:-http://localhost:8081}"
+        "iriBaseUrl": "${IRI_BASE_URL:-https://w3id.org/ligre}",
+        "reteUrl": "data/ligre.rete"
       }

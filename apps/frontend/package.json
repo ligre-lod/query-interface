@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "data": "node scripts/fetch-data.mjs",
     "dev": "rsbuild dev --open",
     "build": "rsbuild build",
     "preview": "rsbuild preview",
@@ -19,7 +20,8 @@
     "@mui/icons-material": "^7.2.0",
     "@mui/material": "^7.2.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "rete-graph": "0.7.10"
   },
   "devDependencies": {
     "@rsbuild/core": "^1.4.0",

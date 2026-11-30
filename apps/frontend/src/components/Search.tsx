@@ -14,12 +14,10 @@ const Search: React.FC = () => {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      {/* Filters Block */}
       <Paper elevation={0}>
         <Filters onFiltersChange={handleFiltersChange} />
       </Paper>
 
-      {/* Results List */}
       <Paper elevation={0}>
         <Results filters={filters} />
       </Paper>

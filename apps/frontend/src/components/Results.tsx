@@ -17,8 +17,12 @@ import {
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getRuntimeConfig } from '../utils/config';
+import { toCsv } from '../utils/rete';
+import { resourcePageUrl } from '../utils/resource';
 import type { SearchFilters, SearchResult } from '../utils/sparql';
-import { generateSparqlQuery, searchWithFilters } from '../utils/sparql';
+import { hasFilters, searchBindings, searchWithFilters } from '../utils/sparql';
+
+const SEARCH_DELAY_MS = 500;
 
 interface ResultsProps {
   filters: SearchFilters;
@@ -30,24 +34,15 @@ const Results: React.FC<ResultsProps> = ({ filters }) => {
   const debounceTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const performSearch = useCallback(async (searchFilters: SearchFilters) => {
-    // Only search if at least one filter is provided
-    const hasFilters = Object.values(searchFilters).some(
-      (value) => value && value.trim() !== '',
-    );
-
-    if (!hasFilters) {
+    if (!hasFilters(searchFilters)) {
       setResults([]);
       return;
     }
 
     setLoading(true);
     try {
-      const { sparqlEndpointUrl, iriBaseUrl } = await getRuntimeConfig();
-      const searchResults = await searchWithFilters(
-        searchFilters,
-        iriBaseUrl,
-        sparqlEndpointUrl,
-      );
+      const { iriBaseUrl } = await getRuntimeConfig();
+      const searchResults = await searchWithFilters(searchFilters, iriBaseUrl);
       setResults(searchResults);
     } catch (error) {
       console.error('Search failed:', error);
@@ -58,17 +53,14 @@ const Results: React.FC<ResultsProps> = ({ filters }) => {
   }, []);
 
   useEffect(() => {
-    // Clear existing timeout
     if (debounceTimeoutRef.current) {
       clearTimeout(debounceTimeoutRef.current);
     }
 
-    // Set new timeout for debounced search
     debounceTimeoutRef.current = setTimeout(() => {
       performSearch(filters);
-    }, 500); // 500ms debounce delay
+    }, SEARCH_DELAY_MS);
 
-    // Cleanup timeout on unmount or filter change
     return () => {
       if (debounceTimeoutRef.current) {
         clearTimeout(debounceTimeoutRef.current);
@@ -76,23 +68,22 @@ const Results: React.FC<ResultsProps> = ({ filters }) => {
     };
   }, [filters, performSearch]);
 
-  const openLemmaPage = async (subject: string) => {
-    const { lodviewUrl, iriBaseUrl } = await getRuntimeConfig();
-    const iriBase = iriBaseUrl.replace(/\/$/, '');
-    // Map the IRI onto the configured LodView host; anything outside our
-    // namespace is opened as-is.
-    const pageUrl = subject.startsWith(`${iriBase}/`)
-      ? `${lodviewUrl.replace(/\/$/, '')}${subject.slice(iriBase.length)}`
-      : subject;
-    window.open(pageUrl, '_blank', 'noopener,noreferrer');
+  const openLemmaPage = (subject: string) => {
+    window.open(resourcePageUrl(subject), '_blank', 'noopener,noreferrer');
   };
 
   const handleDownloadCsv = async () => {
-    const { sparqlEndpointUrl, iriBaseUrl } = await getRuntimeConfig();
-    const query = generateSparqlQuery(filters, iriBaseUrl);
-    const encodedQuery = encodeURIComponent(query);
-    const csvUrl = `${sparqlEndpointUrl}?query=${encodedQuery}&format=text%2Fcsv`;
-    window.open(csvUrl, '_blank', 'noopener,noreferrer');
+    try {
+      const { iriBaseUrl } = await getRuntimeConfig();
+      const csv = toCsv(await searchBindings(filters, iriBaseUrl));
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      link.download = 'ligre-lemmas.csv';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch (error) {
+      console.error('CSV download failed:', error);
+    }
   };
 
   return (
@@ -127,7 +118,7 @@ const Results: React.FC<ResultsProps> = ({ filters }) => {
         </Box>
       ) : results.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          {Object.values(filters).some((value) => value && value.trim() !== '')
+          {hasFilters(filters)
             ? 'No results found'
             : 'Enter search criteria to see results'}
         </Typography>

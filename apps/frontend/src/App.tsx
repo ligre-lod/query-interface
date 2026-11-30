@@ -10,6 +10,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import type React from 'react';
 import { useState } from 'react';
 import NavigationLinks from './components/NavigationLinks';
+import ResourceView from './components/ResourceView';
 import Search from './components/Search';
 import ThemeSwitcher from './components/ThemeSwitcher';
 import { darkTheme, lightTheme } from './themes';
@@ -18,6 +19,8 @@ const App: React.FC = () => {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     return window.matchMedia?.('(prefers-color-scheme: dark)')?.matches;
   });
+
+  const resourceIri = new URLSearchParams(window.location.search).get('iri');
 
   const toggleTheme = () => {
     setIsDarkMode(!isDarkMode);
@@ -45,7 +48,7 @@ const App: React.FC = () => {
         </AppBar>
 
         <Container component="main" sx={{ flex: 1, py: 4, maxWidth: 'lg' }}>
-          <Search />
+          {resourceIri ? <ResourceView iri={resourceIri} /> : <Search />}
         </Container>
       </Box>
     </ThemeProvider>
